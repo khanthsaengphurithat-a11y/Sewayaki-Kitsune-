@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Senko-san Memory Quiz (Production Ready)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Kanit', sans-serif; background-color: #fffaf0; }
+        .senko-bg { background: linear-gradient(135deg, #ff9d47 0%, #ff6b00 100%); }
+        .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+        .btn-hover { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+        .btn-hover:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(255, 107, 0, 0.3); }
+        .loading-spinner { border: 3px solid #f3f3f3; border-top: 3px solid #ff6b00; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="min-h-screen text-gray-800">
+
+    <!-- Header -->
+    <nav class="senko-bg p-4 text-white shadow-lg sticky top-0 z-50">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold flex items-center gap-2">
+                🦊 <span class="hidden sm:inline">Senko-san Quiz Cloud</span>
+                <span class="sm:hidden">Senko Quiz</span>
+            </h1>
+            <div class="flex items-center gap-3">
+                <div id="status-dot" class="w-3 h-3 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]" title="Connection Status"></div>
+                <button onclick="showPage('admin-login')" class="text-sm bg-white/20 px-3 py-1.5 rounded-lg hover:bg-white/30 transition border border-white/30">
+                    สำหรับผู้ดูแล
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <div id="main-container" class="container mx-auto px-4 py-8 max-w-2xl">
+        
+        <!-- HOME PAGE -->
+        <div id="page-home" class="space-y-6 animate-in fade-in duration-500">
+            <div class="glass-card p-8 rounded-[2rem] shadow-2xl border-2 border-orange-100 text-center">
+                <div class="mb-6 relative inline-block">
+                    <span class="text-6xl">🦊</span>
+                    <div class="absolute -top-2 -right-2 bg-orange-500 text-white text-[10px] px-2 py-1 rounded-full animate-bounce">NEW!</div>
+                </div>
+                <h2 class="text-3xl font-bold text-orange-600 mb-2">ยินดีต้อนรับนะเจ้าคะ!</h2>
+                <p class="text-gray-500 mb-8 italic">"มาทดสอบความรู้เกี่ยวกับข้า เพื่อรับรางวัล 20 บาทกันเถอะ!"</p>
+                
+                <div class="space-y-4 max-w-sm mx-auto">
+                    <input type="text" id="player-name" placeholder="ระบุชื่อของคุณ..." 
+                           class="w-full p-4 border-2 border-orange-100 rounded-2xl focus:outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-50 transition-all text-center text-lg">
+                    
+                    <button id="btn-start" onclick="startQuiz()" disabled
+                            class="w-full bg-gray-300 text-white py-4 rounded-2xl text-xl font-bold cursor-not-allowed flex items-center justify-center gap-3">
+                        <div id="start-spinner" class="loading-spinner hidden"></div>
+                        <span>กำลังเชื่อมต่อ Cloud...</span>
+                    </button>
+                </div>
+                <p class="mt-6 text-xs text-gray-400 font-light">ข้อมูลของคุณจะถูกบันทึกลงระบบ Google Cloud Firestore อย่างปลอดภัย</p>
+            </div>
+        </div>
+
+        <!-- QUIZ PAGE -->
+        <div id="page-quiz" class="hidden space-y-4">
+            <div class="flex justify-between items-center bg-white p-4 rounded-2xl shadow-sm border border-orange-50">
+                <div class="flex flex-col">
+                    <span class="text-[10px] uppercase tracking-wider text-gray-400 font-bold">Progress</span>
+                    <span id="quiz-progress" class="font-bold text-orange-600">ข้อที่ 1/20</span>
+                </div>
+                <div class="flex flex-col text-right">
+                    <span class="text-[10px] uppercase tracking-wider text-gray-400 font-bold">Current Score</span>
+                    <span id="quiz-score" class="font-bold text-green-600">฿0</span>
+                </div>
+            </div>
+            
+            <div class="glass-card p-6 rounded-3xl shadow-xl border border-orange-50 min-h-[400px] flex flex-col">
+                <h3 id="question-text" class="text-xl font-semibold mb-8 text-gray-700 leading-relaxed">คำถาม...</h3>
+                <div id="options-container" class="grid gap-3 mt-auto">
+                    <!-- Options buttons will be here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- RESULT PAGE -->
+        <div id="page-result" class="hidden text-center space-y-6">
+            <div class="glass-card p-10 rounded-[2.5rem] shadow-2xl border-2 border-orange-50">
+                <div class="text-6xl mb-4">🎊</div>
+                <h2 class="text-3xl font-bold text-gray-800 mb-2">ทำสำเร็จแล้ว!</h2>
+                <div id="result-summary" class="text-lg text-gray-600 mb-6 font-light"></div>
+                
+                <div class="bg-orange-50 p-6 rounded-3xl mb-8 border border-orange-100">
+                    <p class="text-xs uppercase tracking-widest text-orange-400 font-bold mb-2">เงินรางวัลที่คุณได้รับ</p>
+                    <div class="flex items-center justify-center gap-2">
+                        <span class="text-3xl font-bold text-orange-300">฿</span>
+                        <span id="money-earned" class="text-6xl font-black text-orange-600">0</span>
+                    </div>
+                </div>
+
+                <div id="save-status" class="flex items-center justify-center gap-2 mb-6 py-2 px-4 rounded-full bg-gray-50 text-sm text-gray-400 mx-auto w-fit">
+                    <div class="loading-spinner" style="width:14px; height:14px; border-width:2px"></div>
+                    <span>กำลังบันทึกคะแนนเข้า Google Cloud...</span>
+                </div>
+
+                <button onclick="location.reload()" class="w-full py-4 bg-gray-800 text-white rounded-2xl font-bold btn-hover">
+                    เล่นอีกครั้ง
+                </button>
+            </div>
+        </div>
+
+        <!-- ADMIN LOGIN -->
+        <div id="page-admin-login" class="hidden">
+            <div class="glass-card p-8 rounded-3xl shadow-2xl max-w-sm mx-auto border border-gray-100">
+                <h2 class="text-2xl font-bold mb-6 text-center text-gray-800">Admin Access</h2>
+                <div class="space-y-4">
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase ml-1">Username</label>
+                        <input type="text" id="admin-user" class="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-200">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase ml-1">Password</label>
+                        <input type="password" id="admin-pass" class="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-200">
+                    </div>
+                    <button onclick="handleLogin()" class="w-full senko-bg text-white py-4 rounded-xl font-bold shadow-lg btn-hover mt-4">
+                        เข้าสู่ระบบ
+                    </button>
+                    <button onclick="showPage('home')" class="w-full text-gray-400 text-sm py-2">ยกเลิก</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ADMIN DASHBOARD -->
+        <div id="page-admin-dash" class="hidden animate-in slide-in-from-bottom-4 duration-500">
+            <div class="flex justify-between items-end mb-6">
+                <div>
+                    <h2 class="text-2xl font-black text-gray-800 uppercase tracking-tighter">Backend Console</h2>
+                    <p class="text-xs text-orange-500 font-bold">ข้อมูลอัปเดตแบบ Real-time</p>
+                </div>
+                <button onclick="showPage('home')" class="bg-red-50 text-red-500 px-4 py-2 rounded-xl text-sm font-bold border border-red-100">
+                    Logout
+                </button>
+            </div>
+
+            <div class="glass-card rounded-3xl shadow-xl overflow-hidden border border-gray-100">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead>
+                            <tr class="bg-gray-50 text-[10px] uppercase tracking-widest text-gray-400 border-b">
+                                <th class="p-4">Player Name</th>
+                                <th class="p-4">Score</th>
+                                <th class="p-4">Reward</th>
+                                <th class="p-4">Time (Local)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-table-body" class="divide-y divide-gray-50">
+                            <!-- Data injected here -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="empty-state" class="p-12 text-center space-y-2 hidden">
+                    <div class="text-4xl opacity-20">📂</div>
+                    <p class="text-gray-400">ยังไม่มีผู้เล่นบันทึกข้อมูลเข้ามา</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase System -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, serverTimestamp, query } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+
+        // Global State & Config
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'senko-quiz-pro-v1';
+
+        let user = null;
+        let unsubscribe = null;
+        let playerName = "";
+        let score = 0;
+        let currentQuestion = 0;
+
+        const questions = [
+            { q: "เซ็นโกะซังมีอายุประมาณเท่าไหร่?", a: ["800 ปี", "500 ปี", "1,000 ปี", "200 ปี"], correct: 0 },
+            { q: "ชื่อเต็มของพระเอกคืออะไร?", a: ["คุโรโตะ นาคาโนะ", "คุโรโตะ ทานากะ", "ซาโต้ คุโรโตะ", "อาเบะ คุโรโตะ"], correct: 0 },
+            { q: "เซ็นโกะซังเป็นสัตว์เทพชนิดใด?", a: ["จิ้งจอก", "แมว", "แรคคูน", "หมาป่า"], correct: 0 },
+            { q: "สีผมของเซ็นโกะซังคือสีอะไร?", a: ["สีส้มทอง", "สีขาว", "สีชมพู", "สีน้ำเงิน"], correct: 0 },
+            { q: "เป้าหมายหลักของเซ็นโกะซังที่มาหาคุโรโตะคือ?", a: ["ปรนนิบัติให้หายเหนื่อย", "มาเก็บค่าเช่าบ้าน", "มาเรียนหนังสือ", "มาขโมยความลับ"], correct: 0 },
+            { q: "เพื่อนบ้านที่เป็นจิ้งจอกเหมือนกันชื่ออะไร?", a: ["ชิโระ", "คุโระ", "ริน", "ยูอิ"], correct: 0 },
+            { q: "ชิโระจัง มีพลังพิเศษที่โดดเด่นคืออะไร?", a: ["อ่านใจคน", "หายตัว", "การสร้างภาพมายา", "พละกำลังมหาศาล"], correct: 2 },
+            { q: "คุโรโตะทำงานอาชีพอะไร?", a: ["พนักงานบริษัท (Salaryman)", "นักเขียนการ์ตูน", "เชฟ", "หมอ"], correct: 0 },
+            { q: "จิ้งจอกตนที่เป็นเจ้านายหรือผู้ดูแลระดับสูงชื่ออะไร?", a: ["โยโซระ", "อามาเทรัส", "คางุยะ", "มิโกะ"], correct: 0 },
+            { q: "จิ้งจอกโยโซระ มีกี่หาง?", a: ["4 หาง", "9 หาง", "1 หาง", "2 หาง"], correct: 1 },
+            { q: "เซ็นโกะซังมักจะเรียกแทนตัวเองว่าอะไร?", a: ["วะราวะ (Warawa)", "วาตาชิ", "โอเระ", "โบคุ"], correct: 0 },
+            { q: "กิจกรรมที่คุโรโตะชอบทำกับหางของเซ็นโกะซังคือ?", a: ["มัดผม", "แปรงขน/ฟัดหาง", "ตัดขน", "ย้อมสี"], correct: 1 },
+            { q: "คิโคจิ (Kouenji) เพื่อนบ้านของคุโรโตะเป็นใคร?", a: ["นักศึกษา/นักวาดโดจิน", "ครู", "ตำรวจ", "พยาบาล"], correct: 0 },
+            { q: "อาหารที่เซ็นโกะซังชอบทำที่สุดคือ?", a: ["ข้าวเต้าหู้ทอด (Inari Sushi)", "ราเมง", "พิซซ่า", "สเต็ก"], correct: 0 },
+            { q: "ควันสีดำที่เกาะตัวคุโรโตะหมายถึงอะไร?", a: ["ความโชคร้าย", "ความเหนื่อยล้า/จิตใจด้านมืด", "คำสาป", "ฝุ่น"], correct: 1 },
+            { q: "สีของเสื้อผ้าประจำตัวของเซ็นโกะคือ?", a: ["ชุดมิโกะ แดง-ขาว", "ชุดเมด ดำ-ขาว", "ชุดนักเรียน", "ชุดกิโมโนม่วง"], correct: 0 },
+            { q: "ในโลกมนุษย์ เซ็นโกะซังทำความสะอาดบ้านด้วยอะไรเป็นส่วนใหญ่?", a: ["เวทมนตร์", "เครื่องดูดฝุ่นอัตโนมัติ", "ไม้กวาดและแรงกาย", "จ้างแม่บ้าน"], correct: 2 },
+            { q: "เซ็นโกะซังมักจะพูดลงท้ายประโยคว่าอะไร?", a: ["~นันโนะ", "~เดสึ", "~จายะ (Noja)", "~เนี้ยว"], correct: 2 },
+            { q: "ใครเป็นคนพากย์เสียงเซ็นโกะซัง (ภาษาญี่ปุ่น)?", a: ["Azumi Waki", "Kana Hanazawa", "Inori Minase", "Rie Takahashi"], correct: 0 },
+            { q: "ชื่อเรื่องภาษาไทยอย่างเป็นทางการคือ?", a: ["คุณเซ็นโกะ เทพธิดาสุนัขจิ้งจอกจอมปรนนิบัติ", "จิ้งจอกน้อยคอยดูแล", "วุ่นรักยัยจิ้งจอก", "เซ็นโกะซัง ผู้น่ารัก"], correct: 0 }
+        ];
+
+        // Auth Logic
+        const initAuth = async () => {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (err) {
+                console.error("Auth Fail:", err);
+            }
+        };
+
+        onAuthStateChanged(auth, (u) => {
+            user = u;
+            if (u) {
+                document.getElementById('status-dot').className = "w-3 h-3 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.8)]";
+                const btn = document.getElementById('btn-start');
+                btn.disabled = false;
+                btn.className = "w-full senko-bg text-white py-4 rounded-2xl text-xl font-bold btn-hover flex items-center justify-center gap-3";
+                btn.querySelector('span').innerText = "เริ่มเล่นควิซเลย!";
+                document.getElementById('start-spinner').classList.add('hidden');
+            }
+        });
+
+        initAuth();
+
+        // UI Functions
+        window.showPage = (id) => {
+            const pages = ['home', 'quiz', 'result', 'admin-login', 'admin-dash'];
+            pages.forEach(p => document.getElementById(`page-${p}`).classList.add('hidden'));
+            document.getElementById(`page-${id}`).classList.remove('hidden');
+            window.scrollTo(0, 0);
+
+            if (id === 'admin-dash') loadAdminData();
+            else if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+        };
+
+        window.startQuiz = () => {
+            const name = document.getElementById('player-name').value.trim();
+            if (!name) return alert("กรุณาใส่ชื่อก่อนนะเจ้าคะ!");
+            playerName = name;
+            score = 0;
+            currentQuestion = 0;
+            window.showPage('quiz');
+            renderQuestion();
+        };
+
+        function renderQuestion() {
+            const q = questions[currentQuestion];
+            document.getElementById('quiz-progress').innerText = `ข้อที่ ${currentQuestion + 1}/${questions.length}`;
+            document.getElementById('quiz-score').innerText = `฿${score}`;
+            document.getElementById('question-text').innerText = q.q;
+
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+            q.a.forEach((opt, idx) => {
+                const b = document.createElement('button');
+                b.className = "w-full text-left p-4 rounded-2xl border-2 border-gray-100 hover:border-orange-400 hover:bg-orange-50 transition-all font-medium text-gray-700 bg-white shadow-sm";
+                b.innerText = opt;
+                b.onclick = () => handleAnswer(idx);
+                container.appendChild(b);
+            });
+        }
+
+        async function handleAnswer(idx) {
+            if (idx === questions[currentQuestion].correct) score++;
+            currentQuestion++;
+            if (currentQuestion < questions.length) renderQuestion();
+            else await finishQuiz();
+        }
+
+        async function finishQuiz() {
+            window.showPage('result');
+            document.getElementById('result-summary').innerText = `คุณ ${playerName} ตอบถูก ${score} ข้อจาก 20 ข้อ`;
+            document.getElementById('money-earned').innerText = score;
+
+            if (user) {
+                try {
+                    // RULE 1: Specific path for production
+                    const historyCol = collection(db, 'artifacts', appId, 'public', 'data', 'history');
+                    await addDoc(historyCol, {
+                        playerName,
+                        score,
+                        money: score,
+                        timestamp: serverTimestamp(),
+                        uid: user.uid
+                    });
+                    document.getElementById('save-status').innerHTML = "✅ บันทึกลงระบบ Cloud เรียบร้อยแล้ว";
+                    document.getElementById('save-status').className = "flex items-center justify-center gap-2 mb-6 py-2 px-4 rounded-full bg-green-50 text-sm text-green-600 mx-auto w-fit";
+                } catch (e) {
+                    document.getElementById('save-status').innerText = "❌ บันทึกล้มเหลว กรุณาตรวจสอบการเชื่อมต่อ";
+                }
+            }
+        }
+
+        window.handleLogin = () => {
+            const u = document.getElementById('admin-user').value;
+            const p = document.getElementById('admin-pass').value;
+            if (u === 'Admin' && p === '1113333') window.showPage('admin-dash');
+            else alert("รหัสผ่านไม่ถูกต้อง!");
+        };
+
+        function loadAdminData() {
+            if (!user) return;
+            const historyCol = collection(db, 'artifacts', appId, 'public', 'data', 'history');
+            
+            // RULE 2: Simple query + JS sort
+            unsubscribe = onSnapshot(historyCol, (snap) => {
+                const tbody = document.getElementById('admin-table-body');
+                const empty = document.getElementById('empty-state');
+                tbody.innerHTML = '';
+                
+                const data = [];
+                snap.forEach(d => data.push(d.data()));
+                data.sort((a, b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0));
+
+                if (data.length === 0) {
+                    empty.classList.remove('hidden');
+                } else {
+                    empty.classList.add('hidden');
+                    data.forEach(item => {
+                        const time = item.timestamp ? new Date(item.timestamp.seconds * 1000).toLocaleString('th-TH') : '...';
+                        tbody.innerHTML += `
+                            <tr class="hover:bg-orange-50/30 transition-colors">
+                                <td class="p-4 font-bold text-gray-800">${item.playerName}</td>
+                                <td class="p-4">${item.score}/20</td>
+                                <td class="p-4 font-black text-green-600">฿${item.money}</td>
+                                <td class="p-4 text-[10px] text-gray-400 font-mono">${time}</td>
+                            </tr>
+                        `;
+                    });
+                }
+            }, (err) => console.error("Snapshot error:", err));
+        }
+
+        // Initial setup
+        document.getElementById('start-spinner').classList.remove('hidden');
+
+    </script>
+</body>
+</html>
